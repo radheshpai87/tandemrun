@@ -20,7 +20,7 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "esbuild": "^0.28.2",
-    "typescript": "^5.9.0"
+    "typescript": "^7.0.2"
   },
   "bin": {
     "tandemrun": "packages/cli/src/index.ts"
