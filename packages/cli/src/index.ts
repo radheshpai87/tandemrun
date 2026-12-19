@@ -15,7 +15,7 @@ import { agentc, agentHex, box, c, clip, frameNo, hints, out, paintWith, session
 
 import { parseArgs } from 'node:util';
 import {
-  loadRegistry, detectAll, mergeRun, loadConfig, pingAgents, runDoctor, resolveRunSettings, pluginDir, parseAgentSpec, findSpecFile, withAgents, detectTestCmd, repoStatus,
+  loadRegistry, detectAll, effectiveHead, mergeRun, loadConfig, pingAgents, runDoctor, resolveRunSettings, pluginDir, parseAgentSpec, findSpecFile, withAgents, detectTestCmd, repoStatus,
   renderLaunchdPlist, renderSystemdUnit, serviceCommands, serviceFile, runTask, runCalibration, setConfig, configDir, Store, SlotPool,
   isTrusted, trustFolder, isValidTheme, isVerbosity, VERBOSITY, VERBOSITY_INFO, type Verbosity, THEME_NAMES, PRESETS, matchingPreset, presetPatch, validateConfigPatch, benchmarksFor, EFFORTS, SKILLS,
   type AgentId, type CalibrationProgress, type TandemrunConfig, type RunEvent, type Slot, type UiMode,
@@ -76,8 +76,11 @@ async function slotsByAgent(): Promise<Partial<Record<AgentId, Slot[]>>> {
 
 async function cmdAgents() {
   const cfg = loadConfig();
-  for (const d of await detectAll()) {
-    const role = [d.agent === cfg.head ? 'HEAD' : '', ...Object.entries(cfg.roles).filter(([, a]) => a === d.agent).map(([r]) => r)].filter(Boolean).join(', ');
+  const reg = loadRegistry();
+  const det = await detectAll(reg.adapters);
+  const head = effectiveHead(cfg.head, det.filter((d) => d.slots.length).map((d) => d.agent), (id) => Boolean(reg.adapters[id]?.meta.canRead));
+  for (const d of det) {
+    const role = [d.agent === head ? 'HEAD' : '', ...Object.entries(cfg.roles).filter(([, a]) => a === d.agent).map(([r]) => r)].filter(Boolean).join(', ');
     console.log(`${d.slots.length ? c.ok('●') : c.bad('○')} ${c.b(d.agent)}  ${c.dim(role)}`);
     if (!d.slots.length) console.log(c.dim('    not installed'));
     for (const s of d.slots) console.log(`    ${s.id.padEnd(8)} ${c.dim(s.label)}`);

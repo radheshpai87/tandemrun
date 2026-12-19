@@ -185,6 +185,8 @@ test('engine: head not installed -> another agent becomes the head', async () =>
     codex: () => ({ reply: 'APPROVE' }) }, { agy: ['agy:1'], codex: ['codex:1'] });
   const report = await runTask(cfg({ head: 'claude' }), { task: 't', repoDir: repo }, r.deps);
   assert.equal(report.ok, true, report.reason);
+  const planning = r.events.find((e) => e.kind === 'planning') as any;
+  assert.equal(planning.head, 'agy');
 });
 
 test('engine: stopping a run kills its agent, skips the rest, keeps the branch', async () => {

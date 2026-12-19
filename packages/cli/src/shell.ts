@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import { arch, cpus, homedir, hostname, platform, release, totalmem, userInfo } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
-  configDir, detectAll, detectTestCmd, isTrusted, loadConfig, matchingPreset, PRESETS, readOmarchyTheme, repoStatus, setConfig, Store, THEMES, trustFolder, VERBOSITY, VERBOSITY_INFO, type TandemrunConfig, type Verbosity,
+  configDir, detectAll, detectTestCmd, effectiveHead, isTrusted, loadConfig, loadRegistry, matchingPreset, PRESETS, readOmarchyTheme, repoStatus, setConfig, Store, THEMES, trustFolder, VERBOSITY, VERBOSITY_INFO, type TandemrunConfig, type Verbosity,
 } from '@tandemrun/core';
 import { guard, readLine, select, type Item } from './input.ts';
 import { agentc, box, c, clip, cols, currentTheme, logo, mark, paintWith, sessionHints, setTheme, spin, swatches, tilde, vlen } from './ui.ts';
@@ -84,7 +84,8 @@ export async function startShell(d: ShellDeps): Promise<void> {
 
   // ---- the welcome panel (neofetch style): the rings on the left, this machine and this project on the right
   async function panel() {
-    const conf = cfg(); const st = repoStatus(repo); const det = await detectAll();
+    const conf = cfg(); const st = repoStatus(repo); const reg = loadRegistry(); const det = await detectAll(reg.adapters);
+    const head = effectiveHead(conf.head, det.filter((a) => a.slots.length).map((a) => a.agent), (id) => Boolean(reg.adapters[id]?.meta.canRead));
     const bins: Record<string, string> = { claude: 'claude', codex: 'codex', agy: 'agy' };
     const vers = await Promise.all(det.map((a) => (a.slots.length && bins[a.agent] ? first(bins[a.agent]!, ['--version']) : Promise.resolve(''))));
     const gitV = await first('git', ['--version']);
@@ -106,7 +107,7 @@ export async function startShell(d: ShellDeps): Promise<void> {
       '', c.accent('Agents'),
       ...det.map((a, i) => {
         const n = a.slots.length;
-        const meta = n ? `${vers[i] ? c.dim('v' + vers[i]) + '  ' : ''}${c.dim(n === 1 ? '1 account' : `${n} accounts`)}${a.agent === conf.head ? c.accent('  head') : ''}` : c.dim('not installed');
+        const meta = n ? `${vers[i] ? c.dim('v' + vers[i]) + '  ' : ''}${c.dim(n === 1 ? '1 account' : `${n} accounts`)}${a.agent === head ? c.accent('  head') : ''}` : c.dim('not installed');
         return `  ${n ? c.ok('●') : c.bad('○')} ${n ? agentc(a.agent.padEnd(7)) : c.dim(a.agent.padEnd(7))} ${meta}`;
       }),
       '', swatches()];
@@ -178,10 +179,13 @@ export async function startShell(d: ShellDeps): Promise<void> {
   }
   async function settingsMenu() {
     const conf = cfg();
+    const reg = loadRegistry();
+    const det = await detectAll(reg.adapters);
+    const head = effectiveHead(conf.head, det.filter((a) => a.slots.length).map((a) => a.agent), (id) => Boolean(reg.adapters[id]?.meta.canRead));
     const key = await choose('Settings', [
       { value: 'theme', label: 'Colour theme', hint: themeLabel() },
       { value: 'preset', label: 'Preset', hint: matchingPreset(conf) ?? 'customised' },
-      { value: 'head', label: 'Head agent', hint: conf.head },
+      { value: 'head', label: 'Head agent', hint: head },
       { value: 'autonomy', label: 'Run style', hint: conf.autonomy === 'approve' ? 'asks before running a plan' : 'runs on its own' },
       { value: 'automerge', label: 'Merging', hint: conf.autoMerge === 'always' ? 'automatic' : conf.autoMerge === 'never' ? 'you merge' : 'automatic for new projects' },
       { value: 'verbosity', label: 'How much I see', hint: VERBOSITY_INFO[conf.verbosity].label },
@@ -194,7 +198,7 @@ export async function startShell(d: ShellDeps): Promise<void> {
     if (key === 'verbosity') return verbosityMenu();
     if (key === 'trust') { setConfig({ requireTrust: !conf.requireTrust }); console.log(c.dim(`  Folder trust is now ${conf.requireTrust ? 'off' : 'on'}.`)); return; }
     const opts: Record<string, Item[]> = {
-      head: (await detectAll()).filter((a) => a.slots.length).map((a) => ({ value: a.agent, label: a.agent })),
+      head: det.filter((a) => a.slots.length && reg.adapters[a.agent]?.meta.canRead !== false).map((a) => ({ value: a.agent, label: a.agent })),
       autonomy: [{ value: 'unattended', label: 'Runs on its own', hint: 'recommended' }, { value: 'approve', label: 'Asks before running a plan' }],
       automerge: [{ value: 'new', label: 'Merge new projects automatically', hint: 'recommended' }, { value: 'always', label: 'Always merge finished work' }, { value: 'never', label: 'Never: I merge myself' }],
       ui: [{ value: 'cli', label: 'Terminal' }, { value: 'web', label: 'Browser' }],
@@ -220,17 +224,19 @@ export async function startShell(d: ShellDeps): Promise<void> {
   async function wizard() {
     process.stdout.write('\x1b[2J\x1b[3J\x1b[H');
     console.log('\n' + logo()); console.log(c.dim(`\n  ${d.version}  ·  welcome! A quick setup, about 20 seconds. You can change everything later with /settings.\n`));
-    const det = (await detectAll()).filter((a) => a.slots.length);
+    const reg = loadRegistry();
+    const det = (await detectAll(reg.adapters)).filter((a) => a.slots.length);
+    const readableDet = det.filter((a) => reg.adapters[a.agent]?.meta.canRead !== false);
     await panel();
     const patch: Partial<TandemrunConfig> = {};
     const theme = await pickTheme(); patch.theme = theme ?? 'tandem'; if (!theme) setTheme('tandem');
     const ui = await choose('Which interface do you want when you type `tandemrun`?', [{ value: 'cli', label: 'Terminal', hint: 'this interactive session' }, { value: 'web', label: 'Browser', hint: 'opens a web page (`tandemrun web`)' }], { initial: 'cli' });
     if (ui) patch.ui = ui as 'cli' | 'web';
-    if (det.length > 1) {
-      const rec = det.find((a) => a.agent === 'claude') ?? det[0]!;
-      const head = await choose('Which agent should plan the work (the head)?', det.map((a) => ({ value: a.agent, label: a.agent, hint: a.agent === rec.agent ? 'recommended: strongest planner' : (a.slots.length > 1 ? `${a.slots.length} accounts` : '') })), { initial: rec.agent });
+    if (readableDet.length > 1) {
+      const rec = readableDet.find((a) => a.agent === 'claude') ?? readableDet[0]!;
+      const head = await choose('Which agent should plan the work (the head)?', readableDet.map((a) => ({ value: a.agent, label: a.agent, hint: a.agent === rec.agent ? 'recommended: strongest planner' : (a.slots.length > 1 ? `${a.slots.length} accounts` : '') })), { initial: rec.agent });
       if (head) patch.head = head;
-    } else if (det.length === 1) patch.head = det[0]!.agent;
+    } else if (readableDet.length === 1) patch.head = readableDet[0]!.agent;
     const style = await choose('How should it run?', [{ value: 'unattended', label: 'On its own', hint: 'recommended: always in an isolated worktree, you review before it reaches your files' }, { value: 'approve', label: 'Ask me before each plan runs' }], { initial: 'unattended' });
     if (style) patch.autonomy = style as 'unattended' | 'approve';
     patch.verbosity = (await pickVerbosity('detailed')) ?? 'detailed';

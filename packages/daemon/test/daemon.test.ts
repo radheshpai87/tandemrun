@@ -334,3 +334,17 @@ test('theme: the setting is validated and saved, and the Omarchy colours (if any
   const t = await json(await call('GET', '/api/theme'));
   assert.equal(t.theme, 'ocean'); assert.ok('system' in t);
 });
+
+test('/api/state keeps saved config.head and reports effectiveHead when configured head is not installed', async () => {
+  const prevHome = process.env.TANDEMRUN_HOME;
+  process.env.TANDEMRUN_HOME = mkdtempSync(join(tmpdir(), 'fhome-eff-'));
+  const d3 = await startDaemon({ port: 0, uiOrigins: [UI], store: new Store(':memory:'), engine: { slots: { agy: [slot('agy:1')] } } });
+  try {
+    const st = await (await fetch(`http://127.0.0.1:${d3.port}/api/state`, { headers: { origin: UI } })).json() as any;
+    assert.equal(st.config.head, 'claude');
+    assert.equal(st.effectiveHead, 'agy');
+  } finally {
+    await d3.close();
+    if (prevHome === undefined) delete process.env.TANDEMRUN_HOME; else process.env.TANDEMRUN_HOME = prevHome;
+  }
+});

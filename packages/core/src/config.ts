@@ -253,3 +253,9 @@ export function validateConfigPatch(raw: unknown, current: TandemrunConfig, know
 /** Safe accessors: custom agents may not have an entry until they have been configured. */
 export const agentSettings = (cfg: TandemrunConfig, id: string): AgentSettings => cfg.agents[id] ?? { model: '', effort: '' };
 export const agentRules = (cfg: TandemrunConfig, id: string): string => cfg.instructions.byAgent[id] ?? '';
+
+/** Pick the head agent that will actually run: the configured head if it is installed and can read, otherwise the first installed agent that can read (or configuredHead if none are). */
+export function effectiveHead(configuredHead: AgentId, installed: AgentId[], canRead: (id: AgentId) => boolean = () => true): AgentId {
+  if (installed.includes(configuredHead) && canRead(configuredHead)) return configuredHead;
+  return installed.find(canRead) ?? configuredHead;
+}

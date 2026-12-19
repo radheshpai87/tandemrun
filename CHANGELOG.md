@@ -2,6 +2,11 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/) (pre-1.0: minor versions may change behaviour).
 
+## [Unreleased]
+
+### Fixed
+- **Default head agent now falls back to an installed read-capable agent** instead of showing Claude Code as `HEAD` when Claude Code is not installed.
+
 ## [0.9.0] - 2026-12-15
 
 ### Added

@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { loadRegistry, withAgents } from './registry.ts';
 import { WRITE_RULES } from './prompts.ts';
 import { DESIGN_REVIEW, DESIGN_RULES, isUiStep, routeDesign } from './design.ts';
-import { agentSettings, dataDir, type TandemrunConfig } from './config.ts';
+import { agentSettings, dataDir, effectiveHead, type TandemrunConfig } from './config.ts';
 import {
   decisionPrompt, extractJson, fallbackPlan, houseRules, planPrompt, repairPrompt, validateDecision, validatePlan,
   type Decision, type Digest, type Plan, type PlanStep,
@@ -104,7 +104,8 @@ export async function runTask(cfgIn: TandemrunConfig, opts: RunOptions, deps: En
   const available = (Object.keys(deps.slots) as AgentId[]).filter((a) => (deps.slots[a]?.length ?? 0) > 0);
   if (!available.length) throw new Error('no agents available');
   // The head plans and decides in read-only mode, so it must be an agent that can be run read-only.
-  const head: AgentId | undefined = available.includes(cfg.head) && canRead(cfg.head) ? cfg.head : available.find(canRead);
+  const picked = effectiveHead(cfg.head, available, canRead);
+  const head: AgentId | undefined = available.includes(picked) && canRead(picked) ? picked : undefined;
   if (!head) throw new Error('no available agent can run read-only steps, so nothing can plan the work');
 
   const id = newId();

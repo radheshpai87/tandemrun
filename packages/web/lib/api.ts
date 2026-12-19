@@ -50,7 +50,7 @@ export interface ModelsView { [agent: string]: any; efforts: Record<string, stri
 export interface PresetView { name: string; label: string; description: string; active: boolean }
 export interface SlotInfo { id: string; label: string; busy: boolean; uses: number; cooldownUntil: number; reason: string }
 export interface AgentInfo { agent: AgentId; label: string; custom: boolean; canRead: boolean; efforts: string[]; installed: boolean; slots: SlotInfo[] }
-export interface AppState { config: Config; preset: string | null; agents: AgentInfo[]; agentErrors: { file: string; error: string }[]; agentsDir?: string; defaultRepo: string; activeRuns: string[] }
+export interface AppState { config: Config; effectiveHead?: AgentId; preset: string | null; agents: AgentInfo[]; agentErrors: { file: string; error: string }[]; agentsDir?: string; defaultRepo: string; activeRuns: string[] }
 export interface DoctorCheck { id: string; status: 'ok' | 'warn' | 'fail' | 'info'; title: string; detail: string; fix?: string }
 export interface DoctorView { checks: DoctorCheck[]; ready: boolean }
 export interface PingResult { agent: string; slot: string; label: string; ok: boolean; ms: number; detail: string }

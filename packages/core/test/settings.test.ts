@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DEFAULTS, PRESETS, agy, bestAgent, claude, codex, fallbackPlan, loadConfig, matchingPreset, measuredLine, planPrompt, presetPatch, validateConfigPatch, type TandemrunConfig } from '../src/index.ts';
+import { DEFAULTS, PRESETS, agy, bestAgent, claude, codex, effectiveHead, fallbackPlan, loadConfig, matchingPreset, measuredLine, planPrompt, presetPatch, validateConfigPatch, type TandemrunConfig } from '../src/index.ts';
 
 const cur = (): TandemrunConfig => structuredClone(DEFAULTS);
 const slot = { id: 'x', label: 'x', prefix: ['x'] };
@@ -113,4 +113,12 @@ test('autoMerge: accepts never | new | always and rejects anything else; the def
   for (const v of ['never', 'new', 'always']) assert.deepEqual(validateConfigPatch({ autoMerge: v }, cur()), { ok: true, value: { autoMerge: v } });
   const r = validateConfigPatch({ autoMerge: 'sometimes' }, cur()) as { ok: boolean; error?: string };
   assert.equal(r.ok, false); assert.match(String(r.error), /autoMerge must be/);
+});
+
+test('effectiveHead: uses configured head when installed and readable, otherwise picks first readable installed agent', () => {
+  assert.equal(effectiveHead('claude', ['claude', 'agy', 'codex']), 'claude');
+  assert.equal(effectiveHead('claude', ['codex', 'agy']), 'codex');
+  assert.equal(effectiveHead('claude', ['agy']), 'agy');
+  assert.equal(effectiveHead('claude', ['editonly', 'agy'], (id) => id !== 'editonly'), 'agy');
+  assert.equal(effectiveHead('claude', []), 'claude');
 });

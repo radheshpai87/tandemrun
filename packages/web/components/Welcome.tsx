@@ -9,8 +9,10 @@ import { VERBOSITY_LEVELS, type Verbosity } from '../lib/derive';
 export default function Welcome({ state, onDone }: { state: AppState; onDone: () => void }) {
   const { theme, set } = useTheme();
   const installed = state.agents.filter((a) => a.installed);
+  const readable = installed.filter((a) => a.canRead);
+  const recommendedHead = readable.find((a) => a.agent === 'claude')?.agent ?? readable[0]?.agent;
   const [ui, setUi] = useState<'web' | 'cli'>('web');
-  const [head, setHead] = useState(installed.find((a) => a.agent === 'claude')?.agent ?? installed[0]?.agent ?? state.config.head);
+  const [head, setHead] = useState(recommendedHead ?? state.effectiveHead ?? state.config.head);
   const [style, setStyle] = useState<'unattended' | 'approve'>('unattended');
   const [verb, setVerb] = useState<Verbosity>('detailed');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
@@ -18,7 +20,7 @@ export default function Welcome({ state, onDone }: { state: AppState; onDone: ()
   async function done() {
     setBusy(true); setErr('');
     try {
-      await api.setConfig({ theme: theme || 'tandem', ui, autonomy: style, verbosity: verb, ...(installed.length ? { head } : {}) });
+      await api.setConfig({ theme: theme || 'tandem', ui, autonomy: style, verbosity: verb, ...(readable.length ? { head } : {}) });
       onDone();
     } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); setBusy(false); }
   }
@@ -71,11 +73,11 @@ export default function Welcome({ state, onDone }: { state: AppState; onDone: ()
             <button className={style === 'approve' ? 'on' : ''} aria-pressed={style === 'approve'} onClick={() => setStyle('approve')}>Ask me first</button>
           </div>
         </div>
-        {installed.length > 1 && (
+        {readable.length > 1 && (
           <div className="field">
             <label className="lbl" htmlFor="head-sel">Which agent plans the work?</label>
             <select id="head-sel" value={head} onChange={(e) => setHead(e.target.value)}>
-              {installed.map((a) => <option key={a.agent} value={a.agent}>{a.label}{a.agent === 'claude' ? ' (recommended)' : ''}</option>)}
+              {readable.map((a) => <option key={a.agent} value={a.agent}>{a.label}{a.agent === recommendedHead ? ' (recommended)' : ''}</option>)}
             </select>
           </div>
         )}

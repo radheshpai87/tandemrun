@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import {
-  PRESETS, SKILLS, BENCHMARKS, detectAll, initRepo, loadConfig, loadRegistry, matchingPreset, pluginDir, pingAgents, presetPatch,
+  PRESETS, SKILLS, BENCHMARKS, detectAll, effectiveHead, initRepo, loadConfig, loadRegistry, matchingPreset, pluginDir, pingAgents, presetPatch,
   isTrusted, readOmarchyTheme, trustFolder, MergeError, mergeRun, removeWorktree, repoStatus, resolveRunSettings, runCalibration, runDoctor, runTask, setConfig, SlotPool, Store, validateConfigPatch, withAgents,
   type AgentId, type CalibrationProgress, type EngineDeps, type Plan, type Registry, type RunEvent, type Slot,
 } from '@tandemrun/core';
@@ -151,7 +151,9 @@ export async function startDaemon(o: DaemonOptions = {}) {
     if (m === 'GET' && p === '/api/state') {
       await redetect();
       const cfg = cfgNow();
-      return send(res, 200, { config: cfg, preset: matchingPreset(cfg, known().efforts), agents: agentsView(), agentErrors: registry.errors, agentsDir: pluginDir(), defaultRepo, activeRuns: [...active.keys()] });
+      const installed = Object.entries(slots).filter(([, s]) => (s?.length ?? 0) > 0).map(([id]) => id);
+      const effHead = effectiveHead(cfg.head, installed, (id) => Boolean(adapters()[id]?.meta.canRead));
+      return send(res, 200, { config: cfg, effectiveHead: effHead, preset: matchingPreset(cfg, known().efforts), agents: agentsView(), agentErrors: registry.errors, agentsDir: pluginDir(), defaultRepo, activeRuns: [...active.keys()] });
     }
 
     if (m === 'GET' && p === '/api/doctor') { await redetect(); return send(res, 200, runDoctor({ registry: { ...registry, adapters: adapters(), ids: () => Object.keys(adapters()) }, slots, store })); }
