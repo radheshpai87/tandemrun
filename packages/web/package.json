@@ -1,7 +1,7 @@
 {
   "name": "@tandemrun/web",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.9.1",
   "type": "module",
   "scripts": {
     "dev": "next dev -p 4318 -H 127.0.0.1",
